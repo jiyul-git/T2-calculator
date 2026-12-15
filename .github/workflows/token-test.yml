@@ -1,0 +1,21 @@
+# 시험: 비밀 토큰(T2_TOKEN)으로 비공개 저장소를 읽을 수 있는지만 확인(아무것도 바꾸지 않음, 내용은 출력하지 않음)
+name: token-test
+on:
+  push:
+    paths: ['.github/workflows/token-test.yml']
+  workflow_dispatch:
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: read private repo (counts only)
+        env: { T: '${{ secrets.T2_TOKEN }}' }
+        run: |
+          set -e
+          [ -n "$T" ] || { echo "NO_SECRET"; exit 1; }
+          U="https://x-access-token:$T@github.com/jiyul-git/t2.git"
+          n=$(git ls-remote "$U" 'refs/heads/claude/*' | wc -l)
+          echo "REFS_OK claude_branches=$n"
+          mkdir r && cd r && git init -q && git fetch -q --depth 1 "$U" claude/ft_queue
+          b=$(git show FETCH_HEAD:queue.json | wc -c)
+          echo "READ_OK queue_bytes=$b"
