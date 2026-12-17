@@ -1,0 +1,1 @@
+hu30 3 claude/fthu30_coord FT_JUDGE_ONLY=1
