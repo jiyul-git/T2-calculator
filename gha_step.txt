@@ -1,0 +1,1 @@
+hu40 0 claude/fthu40_coord FT_JUDGE_ONLY=1
