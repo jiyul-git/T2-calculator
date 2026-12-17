@@ -1,0 +1,1 @@
+hu20 2 claude/fthu20_coord FT_JUDGE_ONLY=1
