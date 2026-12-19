@@ -1,0 +1,1 @@
+60 18 claude/ft60_3way_s5 FT_JUDGE_ONLY=1
