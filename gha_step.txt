@@ -1,0 +1,1 @@
+100 4 claude/ft100_coord FT_JUDGE_ONLY=1
