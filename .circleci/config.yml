@@ -42,7 +42,7 @@ commands:
           name: dirs
           command: |
             set +x
-            sudo mkdir -p /home/user && sudo chown "$USER" /home/user
+            sudo mkdir -p /home/user && sudo chown "$(id -u):$(id -g)" /home/user && ls -ld /home/user
             git config --global user.name "t2-cci"; git config --global user.email "t2-cci@users.noreply.github.com"
             command -v openssl >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq openssl; }
   link_private:
@@ -76,6 +76,7 @@ jobs:
           no_output_timeout: 40m
           command: |
             set +x
+            whoami; ls -ld /home/user
             if [ -s calc_cache.enc ]; then echo "cache hit — skip build"; exit 0; fi
             # 준비 스크립트·패치는 조정 브랜치(queue.json 첫 스택)에서 — GHA build key 스텝과 같다.
             git fetch -q --depth=1 origin claude/ft_queue
