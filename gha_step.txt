@@ -1,0 +1,1 @@
+hu10 15 claude/fthu10_coord FT_PREP_ENV=FT_MIN_REACH=1e-3
