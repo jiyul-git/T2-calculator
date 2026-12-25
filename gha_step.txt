@@ -1,0 +1,1 @@
+60 20 claude/ft60_3way_s5 FT_STOP_GAP=0.01 PREFLOP_PRUNE=0
