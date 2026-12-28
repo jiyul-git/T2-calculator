@@ -1,0 +1,1 @@
+60 21 claude/ft60_3way_s5 FT_STOP_GAP=0.01 PREFLOP_PRUNE=0 FT_FREEZE=0 PREFLOP_EQ_FILE=/home/user/calc/data/eq169_300k.bin
