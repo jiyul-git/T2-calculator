@@ -1,0 +1,1 @@
+40 13 claude/ft40_gha_base FT_JUDGE_ONLY=1
