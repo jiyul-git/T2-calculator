@@ -13,8 +13,7 @@
 # 2026-12-20 기준 CircleCI 문서에서 확인해 설정에 반영한 제한:
 #   - 작업 최대 시간: Free 1시간 · Performance 3시간 · Scale 5시간 → GHA 처럼 5시간짜리 한 작업은 못 만든다.
 #   - run 스텝은 10분 동안 출력이 없으면 끊긴다(no_output_timeout 기본 10m) → build 40m, pull 55m 로 늘림.
-#   - 캐시 키는 설정 파일에 미리 적힌 문자열이어야 한다(GHA 처럼 스텝 출력을 키로 못 씀) → 아래 고정 키 하나.
-#     ft_board_setup.sh 나 패치 3종(t2_cont_panel_strategy·t2_matrix_batch·t2_hu_order)이 바뀌면 키 끝 v1→v2 로 올린다(새로 빌드).
+#   - 캐시 키는 파일 체크섬으로 만든다(build_key) → 준비 스크립트나 패치가 바뀌면 자동으로 새로 빌드한다.
 #   - Free 기본 몫: 네트워크 1GB·저장 2GB-개월(넘으면 크레딧 차감). 빌드 캐시 파일은 1개 약 70MB.
 #   - 이미지는 cimg/python:3.11(파이썬 3.11). Rust(cargo)는 없어서 캐시가 없을 때 prep 이 rustup 으로 설치한다.
 #
@@ -59,6 +58,20 @@ commands:
             git remote set-url origin https://github.com/jiyul-git/t2.git
             echo REPO_LINKED
 
+  build_key:
+    description: "빌드 캐시 키 재료 — 조정 브랜치(queue.json 첫 스택)의 준비 스크립트·패치 전부. 하나라도 바뀌면 키가 바뀌어 prep 이 새로 빌드한다(01-02)"
+    steps:
+      - run:
+          name: build key
+          command: |
+            set +x
+            git fetch -q --depth=1 origin claude/ft_queue
+            C=$(git show FETCH_HEAD:queue.json | python3 -c "import json,sys;q=json.load(sys.stdin);print(q['coord'][q['order'][0]])")
+            T=/tmp/ftsetup; rm -rf $T; mkdir -p $T; cd $T; git init -q
+            git remote add origin "$(git -C "$CIRCLE_WORKING_DIRECTORY" remote get-url origin)"
+            git fetch -q --depth=1 origin "$C" && git checkout -q FETCH_HEAD -- tools/gto_fulltree
+            (cd tools/gto_fulltree && sha256sum ft_board_setup.sh *.patch) > /tmp/build_key.txt; cut -c1-12 /tmp/build_key.txt | paste -sd' '
+
 jobs:
   # 1) 빌드 캐시(calc_cache.enc) 만들기 — 캐시가 있으면 1분 안에 끝난다. 없을 때만 10~20분 빌드·암호화·저장.
   prep:
@@ -68,22 +81,18 @@ jobs:
     steps:
       - dirs
       - link_private
+      - build_key
       - restore_cache:
           keys:
-            - calcenc-79a9aca6-cci-v1-cimg-py3.11
+            - calcenc-79a9aca6-cci-v2-{{ checksum "/tmp/build_key.txt" }}-cimg-py3.11
       - run:
           name: build (cache miss 일 때만)
-          no_output_timeout: 40m
+          no_output_timeout: 55m
           command: |
             set +x
             whoami; ls -ld /home/user
             if [ -s calc_cache.enc ]; then echo "cache hit — skip build"; exit 0; fi
-            # 준비 스크립트·패치는 조정 브랜치(queue.json 첫 스택)에서 — GHA build key 스텝과 같다.
-            git fetch -q --depth=1 origin claude/ft_queue
-            C=$(git show FETCH_HEAD:queue.json | python3 -c "import json,sys;q=json.load(sys.stdin);print(q['coord'][q['order'][0]])")
-            T=/tmp/ftsetup; rm -rf $T; mkdir -p $T; cd $T; git init -q
-            git remote add origin "$(git -C "$CIRCLE_WORKING_DIRECTORY" remote get-url origin)"
-            git fetch -q --depth=1 origin "$C" && git checkout -q FETCH_HEAD -- tools/gto_fulltree
+            cd /tmp/ftsetup   # build_key 가 받아 둔 준비 스크립트·패치
             if ! command -v cargo >/dev/null 2>&1; then
               [ -f "$HOME/.cargo/env" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal > /tmp/rustup.log 2>&1 || { tail -20 /tmp/rustup.log; exit 1; }
               . "$HOME/.cargo/env"
@@ -98,7 +107,7 @@ jobs:
               gzip -1 -c calc_cache.tar | openssl enc -aes-256-cbc -pbkdf2 -pass env:T2_TOKEN -out "$CIRCLE_WORKING_DIRECTORY/calc_cache.enc" &&
               rm calc_cache.tar && ls -la "$CIRCLE_WORKING_DIRECTORY/calc_cache.enc"
       - save_cache:
-          key: calcenc-79a9aca6-cci-v1-cimg-py3.11
+          key: calcenc-79a9aca6-cci-v2-{{ checksum "/tmp/build_key.txt" }}-cimg-py3.11
           paths:
             - calc_cache.enc
 
@@ -114,9 +123,10 @@ jobs:
     steps:
       - dirs
       - link_private
+      - build_key
       - restore_cache:
           keys:
-            - calcenc-79a9aca6-cci-v1-cimg-py3.11
+            - calcenc-79a9aca6-cci-v2-{{ checksum "/tmp/build_key.txt" }}-cimg-py3.11
       - run:
           name: unpack build
           command: |
