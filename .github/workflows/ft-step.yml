@@ -8,7 +8,7 @@ on:
     branches: ['claude/gha_step_*']
 permissions:
   contents: write
-  actions: read
+  actions: write     # clean 작업이 지난 단계 저장물을 지운다(01-02 사용자 승인)
 jobs:
   step1:
     runs-on: ubuntu-latest
@@ -380,3 +380,14 @@ jobs:
       - name: logs
         if: always()
         run: tail -3 /home/user/gto_ckpt/ft*c/solve*.log 2>/dev/null | grep -E 'gap|solve to|dump|FAIL|rror' | cut -c1-160 || true
+  # 01-02 사용자 "앞으로도 자동으로 지우게 해": 풀이가 끝나면 지난 단계 트리 저장·끝난 중간 저장을 지운다(스택마다 최신 단계는 남김). 실패해도 계산 결과에는 영향 없음
+  clean:
+    needs: [step1, step2, step3, step4]
+    if: ${{ always() && (needs.step1.outputs.done == '1' || needs.step2.outputs.done == '1' || needs.step3.outputs.done == '1' || needs.step4.outputs.done == '1') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1, persist-credentials: false }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: python3 clean_artifacts.py --apply
